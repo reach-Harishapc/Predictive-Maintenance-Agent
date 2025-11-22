@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Predictive Maintenance Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #f5f7fa;
+            padding: 20px;
+        }
+
+        .header {
+            background: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .header h1 {
+            font-size: 24px;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .assets {
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th {
+            background: #f9fafb;
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+            color: #333;
+            border-bottom: 2px solid #e5e7eb;
+            font-size: 14px;
+        }
+
+        td {
+            padding: 15px;
+            border-bottom: 1px solid #e5e7eb;
+            font-size: 14px;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .risk-critical {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .risk-high {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .risk-medium {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+        .risk-low {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .health-good {
+            color: #10b981;
+        }
+
+        .health-fair {
+            color: #3b82f6;
+        }
+
+        .health-poor {
+            color: #f59e0b;
+        }
+
+        .health-critical {
+            color: #ef4444;
+        }
+
+        tr:hover {
+            background: #f9fafb;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e5e7eb;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            transition: width 0.3s;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="header">
+        <h1>🔧 Predictive Maintenance Dashboard</h1>
+        <p>AI-powered equipment failure prediction and maintenance optimization</p>
+    </div>
+
+    <div class="assets">
+        <table>
+            <thead>
+                <tr>
+                    <th>Rank</th>
+                    <th>Asset</th>
+                    <th>Type</th>
+                    <th>Failure Risk</th>
+                    <th>RUL (Days)</th>
+                    <th>Health</th>
+                    <th>Hours</th>
+                    <th>Age</th>
+                    <th>Recommendation</th>
+                </tr>
+            </thead>
+            <tbody id="assetTable">
+                <tr>
+                    <td colspan="9" class="loading">Loading assets...</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        async function loadAssets() {
+            try {
+                const response = await fetch('/api/assets');
+                const data = await response.json();
+
+                const table = document.getElementById('assetTable');
+
+                if (data.assets.length === 0) {
+                    table.innerHTML = '<tr><td colspan="9" class="loading">No assets found</td></tr>';
+                    return;
+                }
+
+                table.innerHTML = data.assets.map(asset => {
+                    const riskClass = `risk-${asset.risk_level.toLowerCase()}`;
+                    const healthClass = `health-${asset.health_status.toLowerCase()}`;
+                    const healthColor = getHealthColor(asset.health_percentage);
+
+                    return `
+                <tr>
+                    <td><strong>#${asset.rank}</strong></td>
+                    <td><strong>${asset.name}</strong></td>
+                    <td>${asset.type}</td>
+                    <td>
+                        <span class="badge ${riskClass}">${asset.risk_level}</span><br>
+                        <small>${(asset.failure_probability * 100).toFixed(1)}%</small>
+                    </td>
+                    <td><strong>${asset.rul_days}</strong> days</td>
+                    <td>
+                        <div style="margin-bottom:4px;">
+                            <span class="${healthClass}" style="font-weight:600;">${asset.health_status}</span>
+                        </div>
+                        <div class="progress-bar">
+                            <div class="progress-fill" style="width:${asset.health_percentage}%; background:${healthColor};"></div>
+                        </div>
+                        <small>${asset.health_percentage}%</small>
+                    </td>
+                    <td>${asset.operating_hours.toLocaleString()} hrs</td>
+                    <td>${asset.age_years} yrs</td>
+                    <td><small>${asset.maintenance_recommendation}</small></td>
+                </tr>
+            `;
+                }).join('');
+
+            } catch (error) {
+                console.error('Error loading assets:', error);
+                document.getElementById('assetTable').innerHTML =
+                    '<tr><td colspan="9" class="loading">Error loading assets</td></tr>';
+            }
+        }
+
+        function getHealthColor(percentage) {
+            if (percentage > 70) return '#10b981';
+            if (percentage > 40) return '#3b82f6';
+            if (percentage > 20) return '#f59e0b';
+            return '#ef4444';
+        }
+
+        // Load assets on page load
+        window.onload = loadAssets;
+
+        // Auto-refresh every 30 seconds
+        setInterval(loadAssets, 30000);
+    </script>
+</body>
+
+</html>
